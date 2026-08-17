@@ -1,22 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
-import { createClient } from '@supabase/supabase-js';
-import { Resend } from 'resend';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-const resend = new Resend(process.env.RESEND_API_KEY);
+import type Stripe from 'stripe';
+import {
+  createResendClient,
+  createServiceRoleSupabaseClient,
+  createStripeClient,
+  isServiceConfigurationError,
+} from '@/lib/external-services';
 
 export async function POST(request: NextRequest) {
-  const body = await request.text();
-  const sig = request.headers.get('stripe-signature');
+  let stripe: ReturnType<typeof createStripeClient>;
+  let resend: ReturnType<typeof createResendClient>;
+  let supabase: ReturnType<typeof createServiceRoleSupabaseClient>;
 
-  if (!sig) {
+  try {
+    stripe = createStripeClient();
+    resend = createResendClient();
+    supabase = createServiceRoleSupabaseClient();
+  } catch (error) {
+    console.error('Stripe webhook configuration error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json({ error: 'Webhook service is temporarily unavailable' }, { status: 503 });
+    }
+    return NextResponse.json({ error: 'Webhook initialization failed' }, { status: 500 });
+  }
+
+  const body = await request.text();
+  const signature = request.headers.get('stripe-signature');
+
+  if (!signature) {
     return NextResponse.json({ error: 'Missing stripe-signature header' }, { status: 400 });
   }
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET!);
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      return NextResponse.json({ error: 'Webhook service is temporarily unavailable' }, { status: 503 });
+    }
+    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
   } catch {
     return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 400 });
   }
@@ -25,14 +46,7 @@ export async function POST(request: NextRequest) {
     const session = event.data.object as Stripe.Checkout.Session;
     const customerEmail = session.customer_details?.email;
     const productId = session.metadata?.productId;
-    const productSlug = session.metadata?.productSlug;
 
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    );
-
-    // Record order
     const { error: orderError } = await supabase.from('orders').insert({
       product_id: productId,
       customer_email: customerEmail,
@@ -46,14 +60,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to record order' }, { status: 500 });
     }
 
-    // Fetch product to get file and name
     const { data: product } = await supabase
       .from('products')
       .select('name, file_url')
       .eq('id', productId)
       .single();
 
-    // Generate signed download URL (72 hour expiry for email)
     let downloadUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/checkout/success?session_id=${session.id}`;
     if (product?.file_url) {
       const { data: signed } = await supabase.storage
@@ -65,7 +77,6 @@ export async function POST(request: NextRequest) {
     const productName = product?.name ?? 'Your product';
     const amount = ((session.amount_total ?? 0) / 100).toFixed(2);
 
-    // Send delivery email
     if (customerEmail) {
       await resend.emails.send({
         from: 'Melanated In Tech <hello@melanatedintech.com>',

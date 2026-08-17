@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { supabaseAdmin } from '@/lib/supabaseAdminClient';
-import { resend, FROM_EMAIL, TEAM_EMAIL } from '@/lib/resend';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-
-// Use anonymous key for public contact form submissions
-// RLS policies should allow public inserts to contact_messages
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+import {
+  createPublicSupabaseClient,
+  createResendClient,
+  createServiceRoleSupabaseClient,
+  isServiceConfigurationError,
+} from '@/lib/external-services';
+import { FROM_EMAIL, TEAM_EMAIL } from '@/lib/resend';
 
 // Simple in-memory rate limiting (for production, use Redis or similar)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
@@ -84,6 +81,9 @@ export async function POST(request: NextRequest) {
         .substring(0, 1000); // Limit length
     };
 
+    const supabase = createPublicSupabaseClient();
+    const resend = createResendClient();
+
     const insertData = {
       name: sanitizeInput(name),
       email: sanitizeInput(email).toLowerCase(),
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
 
     // If RLS blocks anon insert, retry with service role on the server
     if (error && (error as any).code === '42501') {
-      const adminResult = await supabaseAdmin
+      const adminResult = await createServiceRoleSupabaseClient()
         .from('contact_messages')
         .insert([insertData])
         .select()
@@ -157,8 +157,13 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
-    // Log error internally but don't expose details to user
     console.error('Unexpected error in contact API:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json(
+        { error: 'Contact service is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

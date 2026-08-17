@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { createClient } from '@/lib/supabase-server';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+import { createStripeClient, isServiceConfigurationError } from '@/lib/external-services';
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,6 +10,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Product slug required' }, { status: 400 });
     }
 
+    const stripe = createStripeClient();
     const supabase = await createClient();
     const { data: product, error } = await supabase
       .from('products')
@@ -48,6 +47,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ url: session.url });
   } catch (error) {
     console.error('Checkout error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json({ error: 'Checkout is temporarily unavailable. Please try again later.' }, { status: 503 });
+    }
     return NextResponse.json({ error: 'Failed to create checkout session' }, { status: 500 });
   }
 }
