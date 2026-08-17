@@ -63,3 +63,20 @@ jobs:
           echo "Option B: Connect https://github.com/asjames18/vaultxaitools in Vercel for automatic deploys on push."
           echo "Option C: Add VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID to GitHub secrets."
           exit 1
+
+
+  verify-production:
+    needs: deploy-vercel
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify public application readiness
+        env:
+          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+          HEALTH_CHECK_ATTEMPTS: '18'
+          HEALTH_CHECK_DELAY_MS: '10000'
+        run: node scripts/check-production-health.js

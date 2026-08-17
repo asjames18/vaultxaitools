@@ -16,6 +16,7 @@ const placeholders = {
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'placeholder-anon-key',
   SUPABASE_SERVICE_ROLE_KEY: 'placeholder-service-key',
   ADMIN_EMAILS: 'admin@example.com',
+  NEXT_PUBLIC_SITE_URL: 'https://example.com',
 };
 
 for (const [key, value] of Object.entries(placeholders)) {
