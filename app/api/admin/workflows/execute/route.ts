@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { createServiceRoleSupabaseClient, isServiceConfigurationError } from '@/lib/external-services';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { workflowId, triggeredBy = 'manual', metadata = {} } = body;
+    const supabase = createServiceRoleSupabaseClient();
 
     if (!workflowId) {
       return NextResponse.json(
@@ -120,6 +116,12 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Workflow execution error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json(
+        { error: 'Workflow service is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
@@ -158,6 +160,7 @@ async function executeWorkflow(workflow: any, metadata: any) {
 
 export async function GET(request: NextRequest) {
   try {
+    const supabase = createServiceRoleSupabaseClient();
     const { searchParams } = new URL(request.url);
     const workflowId = searchParams.get('workflowId');
     const page = parseInt(searchParams.get('page') || '1');
@@ -203,6 +206,12 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Workflow runs GET error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json(
+        { error: 'Workflow service is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

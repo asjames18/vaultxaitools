@@ -1,3 +1,9 @@
+// Resend and related mail-parsing dependencies rely on Web text encoders.
+const { TextEncoder, TextDecoder } = require('util');
+
+if (!global.TextEncoder) global.TextEncoder = TextEncoder;
+if (!global.TextDecoder) global.TextDecoder = TextDecoder;
+
 // Learn more: https://github.com/testing-library/jest-dom
 // Optional - only require if installed
 try {

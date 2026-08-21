@@ -18,6 +18,7 @@
     "seed:tools": "node scripts/seedTools.js",
     "update:ai-data": "node scripts/fetch-real-ai-data.js",
     "smoke-test": "node scripts/smoke-test.js",
+    "verify:production-health": "node scripts/check-production-health.js",
     "ci": "node scripts/run-ci.js"
   },
   "dependencies": {

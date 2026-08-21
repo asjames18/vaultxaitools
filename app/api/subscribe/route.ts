@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Resend } from 'resend';
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { createResendClient, isServiceConfigurationError } from '@/lib/external-services';
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,6 +8,8 @@ export async function POST(request: NextRequest) {
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json({ error: 'Valid email required' }, { status: 400 });
     }
+
+    const resend = createResendClient();
 
     // Add to Resend audience
     if (process.env.RESEND_AUDIENCE_ID) {
@@ -51,6 +51,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Subscribe error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json({ error: 'Newsletter service is temporarily unavailable. Please try again later.' }, { status: 503 });
+    }
     return NextResponse.json({ error: 'Failed to subscribe' }, { status: 500 });
   }
 }

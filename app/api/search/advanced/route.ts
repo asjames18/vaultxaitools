@@ -1,10 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+import { createServiceRoleSupabaseClient, isServiceConfigurationError } from '@/lib/external-services';
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,6 +12,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const supabase = createServiceRoleSupabaseClient();
 
     // Build the search query
     let searchQuery = supabase
@@ -186,6 +183,12 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Advanced search error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json(
+        { error: 'Search service is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
@@ -207,6 +210,8 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const supabase = createServiceRoleSupabaseClient();
 
     // Simple search for GET requests
     let searchQuery = supabase
@@ -248,6 +253,12 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Simple search error:', error);
+    if (isServiceConfigurationError(error)) {
+      return NextResponse.json(
+        { error: 'Search service is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

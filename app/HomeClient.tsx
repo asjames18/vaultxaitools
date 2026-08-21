@@ -491,9 +491,18 @@ export default function HomeClient({
               </svg>
             </div>
             <div className="ml-3">
-              <p className="text-sm text-yellow-700">
-                {error} - Showing sample data
-              </p>
+              <div>
+                <p className="text-sm text-yellow-700">
+                  The tool catalog is temporarily unavailable. Please try again shortly.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-2 text-sm font-medium text-yellow-800 underline hover:text-yellow-900"
+                >
+                  Retry loading the catalog
+                </button>
+              </div>
             </div>
           </div>
         </div>
