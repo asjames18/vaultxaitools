@@ -23,6 +23,10 @@ const requiredForProd = [
   'SUPABASE_SERVICE_ROLE_KEY',
   'ADMIN_EMAILS',
   'NEXT_PUBLIC_SITE_URL',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'RESEND_API_KEY',
+  'DIAGNOSTIC_BOOKING_URL',
 ];
 
 const recommended = [
@@ -46,14 +50,14 @@ function check(vars) {
       if (key === 'ADMIN_EMAILS' && !process.env[key].includes('@')) {
         details.push('WARN: ADMIN_EMAILS should be a comma-separated list of emails');
       }
-      if (key === 'NEXT_PUBLIC_SITE_URL') {
+      if (key === 'NEXT_PUBLIC_SITE_URL' || key === 'DIAGNOSTIC_BOOKING_URL') {
         try {
           const origin = new URL(process.env[key]);
           if (origin.protocol !== 'https:') {
-            details.push('WARN: NEXT_PUBLIC_SITE_URL should use HTTPS in production');
+            details.push(`WARN: ${key} should use HTTPS in production`);
           }
         } catch {
-          details.push(`WARN: NEXT_PUBLIC_SITE_URL must be an absolute URL → ${process.env[key]}`);
+          details.push(`WARN: ${key} must be an absolute URL → ${process.env[key]}`);
         }
       }
     }

@@ -17,6 +17,10 @@ const placeholders = {
   SUPABASE_SERVICE_ROLE_KEY: 'placeholder-service-key',
   ADMIN_EMAILS: 'admin@example.com',
   NEXT_PUBLIC_SITE_URL: 'https://example.com',
+  STRIPE_SECRET_KEY: 'sk_test_placeholder',
+  STRIPE_WEBHOOK_SECRET: 'whsec_placeholder',
+  RESEND_API_KEY: 're_placeholder',
+  DIAGNOSTIC_BOOKING_URL: 'https://example.com/book-diagnostic',
 };
 
 for (const [key, value] of Object.entries(placeholders)) {
